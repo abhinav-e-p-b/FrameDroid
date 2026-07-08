@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "FrameDroid",
+    "slug": "framedroid",
+    "version": "1.0.0",
+    "platforms": [
+      "android"
+    ],
+    "android": {
+      "package": "com.framedroid"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "ebfce108-c158-4de7-9769-381fa90525da"
+      }
+    }
+  }
+}

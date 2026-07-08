@@ -1,0 +1,123 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+/**
+ * FrameDroid — Android Build Configuration
+ *
+ * Key considerations:
+ *  - targetSdk 35 (Android 15) for 16 KB page size compliance requirement
+ *  - ndk abiFilters includes arm64-v8a, armeabi-v7a, x86_64 for wide device support
+ *  - packagingOptions excludes duplicate .so files that can cause build failures
+ *  - FFmpeg .so files must be placed in jniLibs/<abi>/ directories
+ */
+
+react {
+    // The root of your project, i.e. where "package.json" lives. Default is '..'
+    root = file("../")
+    // The folder where the react-native NPM package is. Default is ../node_modules/react-native
+    reactNativeDir = file("../node_modules/react-native")
+    // The folder where the react-native Codegen package is. Default is ../node_modules/@react-native/codegen
+    codegenDir = file("../node_modules/@react-native/codegen")
+    // The cli.js file which is the React Native CLI entrypoint. Default is ../node_modules/.bin/react-native
+    cliFile = file("../node_modules/.bin/react-native")
+
+    /* Hermes Config */
+    hermesEnabled = true
+    hermesFlags = ["-O", "-output-source-map"]
+}
+
+android {
+    ndkVersion rootProject.ext.ndkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    compileSdk rootProject.ext.compileSdkVersion
+
+    namespace "com.framedroid"
+    defaultConfig {
+        applicationId "com.framedroid"
+        minSdk rootProject.ext.minSdkVersion
+        targetSdk rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0.0"
+
+        // 16 KB page size alignment (required for Google Play on Android 15+)
+        // When bundling FFmpeg .so files, ensure they are compiled with:
+        //   -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+        // See: https://developer.android.com/guide/practices/page-sizes
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+            }
+        }
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            // Generate a signed APK:
+            // https://reactnative.dev/docs/signed-apk-android
+            signingConfig signingConfigs.debug
+            minifyEnabled enableProguardInReleaseBuilds
+            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+    }
+
+    // ABI filters — include all major architectures
+    // When adding FFmpeg .so binaries, place them in:
+    //   android/app/src/main/jniLibs/arm64-v8a/
+    //   android/app/src/main/jniLibs/armeabi-v7a/
+    //   android/app/src/main/jniLibs/x86_64/
+    splits {
+        abi {
+            reset()
+            enable enableSeparateBuildPerCPUArchitecture
+            universalApk false
+            include "armeabi-v7a", "x86", "arm64-v8a", "x86_64"
+        }
+    }
+
+    packagingOptions {
+        pickFirst '**/libc++_shared.so'
+        pickFirst '**/libfbjni.so'
+        excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        // When FFmpeg .so is bundled as a library (not executable),
+        // ensure it is not compressed to preserve 16 KB page alignment:
+        jniLibs {
+            useLegacyPackaging false  // required for 16 KB page size support
+        }
+    }
+
+    kotlin {
+        jvmToolchain(17)
+    }
+}
+
+dependencies {
+    // The version of react-native is set by the React Native Gradle Plugin
+    implementation("com.facebook.react:react-android")
+    implementation("com.facebook.react:hermes-android")
+
+    // Kotlin Coroutines (used in FFmpegModule and StorageModule)
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+
+    // AndroidX Core
+    implementation "androidx.core:core-ktx:1.12.0"
+    implementation "androidx.lifecycle:lifecycle-service:2.7.0"
+
+    // For NotificationCompat
+    implementation "androidx.core:core:1.12.0"
+}
+
+apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle")
+applyNativeModulesAppBuildGradle(project)
